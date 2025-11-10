@@ -1,0 +1,57 @@
+import tensorflow as tf
+from tensorflow.keras.applications import VGG16
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Dense, Flatten
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.optimizers import Adam
+
+base_model = VGG16(weights='vgg16.h5', input_shape=(224,224,3), include_top=False)
+for l in base_model.layers:
+    l.trainable = False
+
+data_dir = '/content/objects'
+
+train_datagen = ImageDataGenerator(validation_split=0.2, rescale=(1./255))
+train_gen = train_datagen.flow_from_directory(
+    data_dir,
+    batch_size=32,
+    target_size=(224,224),
+    subset='training',
+    class_mode='categorical',
+)
+
+val_gen = train_datagen.flow_from_directory(
+    data_dir,
+    batch_size=32,
+    target_size=(224,224),
+    subset='validation',
+    class_mode='categorical',
+)
+
+labels = train_gen.num_classes
+model = Sequential([
+    base_model,
+    Flatten(),
+    Dense(256, activation='relu'),
+    Dense(128, activation='relu'),
+    Dense(labels, activation='softmax')
+])
+
+model.compile(optimizer = Adam(learning_rate=0.001), metrics=['accuracy'], loss='categorical_crossentropy')
+history = model.fit(train_gen, validation_data=val_gen, epochs=5)
+
+for l in base_model.layers[:-4]:
+    l.trainable = True
+
+
+model.compile(optimizer = Adam(0.0001), metrics=['accuracy'], loss='categorical_crossentropy')
+history = model.fit(train_gen, validation_data=val_gen, epochs=5)
+
+print("Done")
+
+
+import matplotlib.pyplot as plt
+
+plt.plot(history.history['accuracy'])
+plt.plot(history.history['val_accuracy'])
+plt.show()
